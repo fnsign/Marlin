@@ -37,7 +37,7 @@
  *
  * Advanced settings can be found in Configuration_adv.h
  */
-#define CONFIGURATION_H_VERSION 02010300
+#define CONFIGURATION_H_VERSION 02010301
 
 //===========================================================================
 //============================= Getting Started =============================
@@ -373,6 +373,10 @@
   #if ENABLED(SWITCHING_TOOLHEAD)
     #define SWITCHING_TOOLHEAD_SERVO_NR       2         // Index of the servo connector
     #define SWITCHING_TOOLHEAD_SERVO_ANGLES { 0, 180 }  // (degrees) Angles for Lock, Unlock
+    //#define SWITCHING_TOOLHEAD_Z_POS      100         // (mm) Z position of the docks, for printers where the toolhead moves in Z.
+                                                      // Leave disabled if the bed moves in Z.
+    //#define SWITCHING_TOOLHEAD_Z_CLEAR     60         // (mm) Lower the tools into the docks from above. Z distance above the docks
+                                                      // for unobstructed X moves. Requires SWITCHING_TOOLHEAD_Z_POS.
   #elif ENABLED(MAGNETIC_SWITCHING_TOOLHEAD)
     #define SWITCHING_TOOLHEAD_Y_RELEASE      5         // (mm) Security distance Y axis, from the dock toward the work area
     #define SWITCHING_TOOLHEAD_X_SECURITY   { 90, 150 } // (mm) Security distance X axis (T0,T1)
@@ -3396,6 +3400,11 @@
 // K.3D SSD1309 OLED 2.42" 128×64 Full Graphics Controller
 //
 //#define K3D_242_OLED_CONTROLLER   // Software SPI
+
+//
+// Zortrax M200 / M300 panel with SSD1322 OLED 3.12" 256×64 grayscale display and encoder
+//
+//#define ZORTRAX_M200_OLED_PANEL
 
 //=============================================================================
 //========================== Extensible UI Displays ===========================
