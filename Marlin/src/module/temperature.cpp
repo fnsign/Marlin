@@ -163,20 +163,22 @@
 //  2. CS, MISO, and SCK pins defined:          Software SPI on a separate bus, as defined by MISO, SCK.
 //  3. CS, MISO, and SCK pins w/ FORCE_HW_SPI:  Hardware SPI on the default bus, ignoring MISO, SCK.
 //
-#if TEMP_SENSOR_IS_ANY_MAX_TC(0) && TEMP_SENSOR_0_HAS_SPI_PINS && DISABLED(TEMP_SENSOR_FORCE_HW_SPI)
-  #define TEMP_SENSOR_0_USES_SW_SPI 1
-#endif
-#if TEMP_SENSOR_IS_ANY_MAX_TC(1) && TEMP_SENSOR_1_HAS_SPI_PINS && DISABLED(TEMP_SENSOR_FORCE_HW_SPI)
-  #define TEMP_SENSOR_1_USES_SW_SPI 1
-#endif
-#if TEMP_SENSOR_IS_ANY_MAX_TC(2) && TEMP_SENSOR_2_HAS_SPI_PINS && DISABLED(TEMP_SENSOR_FORCE_HW_SPI)
-  #define TEMP_SENSOR_2_USES_SW_SPI 1
-#endif
-#if TEMP_SENSOR_IS_ANY_MAX_TC(BED) && TEMP_SENSOR_BED_HAS_SPI_PINS && DISABLED(TEMP_SENSOR_FORCE_HW_SPI)
-  #define TEMP_SENSOR_BED_USES_SW_SPI 1
+#if DISABLED(TEMP_SENSOR_FORCE_HW_SPI)
+  #if TEMP_SENSOR_IS_ANY_MAX_TC(0) && TEMP_SENSOR_0_HAS_SPI_PINS
+    #define TEMP_SENSOR_0_USES_SW_SPI 1
+  #endif
+  #if TEMP_SENSOR_IS_ANY_MAX_TC(1) && TEMP_SENSOR_1_HAS_SPI_PINS
+    #define TEMP_SENSOR_1_USES_SW_SPI 1
+  #endif
+  #if TEMP_SENSOR_IS_ANY_MAX_TC(2) && TEMP_SENSOR_2_HAS_SPI_PINS
+    #define TEMP_SENSOR_2_USES_SW_SPI 1
+  #endif
+  #if TEMP_SENSOR_IS_ANY_MAX_TC(BED) && TEMP_SENSOR_BED_HAS_SPI_PINS
+    #define TEMP_SENSOR_BED_USES_SW_SPI 1
+  #endif
 #endif
 
-#if (TEMP_SENSOR_0_USES_SW_SPI || TEMP_SENSOR_1_USES_SW_SPI || TEMP_SENSOR_2_USES_SW_SPI) && !HAS_MAXTC_LIBRARIES
+#if (TEMP_SENSOR_0_USES_SW_SPI || TEMP_SENSOR_1_USES_SW_SPI || TEMP_SENSOR_2_USES_SW_SPI || TEMP_SENSOR_BED_USES_SW_SPI) && !HAS_MAXTC_LIBRARIES
   #include "../libs/private_spi.h"
   #define HAS_MAXTC_SW_SPI 1
 
@@ -198,6 +200,12 @@
     #define SW_SPI_MISO_PIN   TEMP_2_MISO_PIN
     #if PIN_EXISTS(TEMP_2_MOSI)
       #define SW_SPI_MOSI_PIN TEMP_2_MOSI_PIN
+    #endif
+  #elif TEMP_SENSOR_BED_USES_SW_SPI
+    #define SW_SPI_SCK_PIN    TEMP_BED_SCK_PIN
+    #define SW_SPI_MISO_PIN   TEMP_BED_MISO_PIN
+    #if PIN_EXISTS(TEMP_BED_MOSI)
+      #define SW_SPI_MOSI_PIN TEMP_BED_MOSI_PIN
     #endif
   #endif
   #ifndef SW_SPI_MOSI_PIN
@@ -4948,7 +4956,18 @@ void Temperature::isr() {
       // Calculate a new target, with weighted correction for a drop
       float t = autotemp.calculate(high);
 
+      #if WATCH_HOTENDS
+        const celsius_t old_target = degTargetHotend(motion.extruder);
+      #endif
+
       _setTargetHotend(t, motion.extruder);
+
+      #if WATCH_HOTENDS
+        // A new target sends Thermal Runaway back to TRFirstHeating, which relies on the heating watch.
+        // Arm the watch if it's idle. Don't restart a running watch, or frequent changes would postpone it forever.
+        if (degTargetHotend(motion.extruder) != old_target && !watch_hotend[TERN0(HAS_MULTI_HOTEND, motion.extruder)].timer.enabled())
+          start_watching_hotend(motion.extruder);
+      #endif
     }
 
   #endif // AUTOTEMP
