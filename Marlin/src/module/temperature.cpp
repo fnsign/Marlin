@@ -455,6 +455,9 @@ PGMSTR(str_t_heating_failed, STR_T_HEATING_FAILED);
 
     if (fan >= FAN_COUNT) return;
 
+    // Power up the PSU (with PSU_POWERUP_DELAY) before the fan gets power
+    TERN_(AUTO_POWER_FANS, if (speed) powerManager.power_on());
+
     fans[fan].speed = speed;
 
     #if NUM_REDUNDANT_FANS
@@ -4961,6 +4964,7 @@ void Temperature::isr() {
   #if ENABLED(AUTOTEMP)
 
     void Temperature::_autotemp_update_from_hotend() {
+      autotemp.oldt = 0;  // Don't smooth from a previous target
       TERN_(AUTOTEMP_PROPORTIONAL, autotemp.update(degTargetHotend(motion.extruder)));
     }
 
@@ -4978,8 +4982,13 @@ void Temperature::isr() {
     /**
      * Called by the M104/M109 commands after setting Hotend Temperature
      */
-    void Temperature::autotemp_M104_M109() {
-      _autotemp_update_from_hotend();
+    void Temperature::autotemp_M104_M109(const bool got_temp) {
+      // Heater off? Stop autotemp so it won't set a new target.
+      if (got_temp && !degTargetHotend(motion.extruder)) { autotemp.enabled = false; autotemp.last_target = 0; return; }
+
+      // Only rebase on a new target, and not when it's just the target autotemp set (e.g., echoed by a host or TFT).
+      if (got_temp && degTargetHotend(motion.extruder) != autotemp.last_target)
+        _autotemp_update_from_hotend();
 
       if (parser.seenval('S')) autotemp.cfg.min = parser.value_celsius();
       if (parser.seenval('B')) autotemp.cfg.max = parser.value_celsius();
@@ -5010,6 +5019,7 @@ void Temperature::isr() {
       #endif
 
       _setTargetHotend(t, motion.extruder);
+      autotemp.last_target = degTargetHotend(motion.extruder);
 
       #if WATCH_HOTENDS
         // A new target sends Thermal Runaway back to TRFirstHeating, which relies on the heating watch.

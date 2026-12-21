@@ -1076,6 +1076,22 @@ static_assert(COUNT(arm) == LOGICAL_AXES, "AXIS_RELATIVE_MODES must contain " _L
 #endif
 
 /**
+ * The chamber fan is one of the fans counted by FAN_COUNT, so its index
+ * must be within FAN_COUNT or set_fan_speed() silently ignores it.
+ */
+#if ENABLED(CHAMBER_FAN)
+  #ifdef CHAMBER_FAN_INDEX
+    #define _CHAMBER_FAN_INDEX CHAMBER_FAN_INDEX
+  #else
+    #define _CHAMBER_FAN_INDEX HOTENDS
+  #endif
+  #if _CHAMBER_FAN_INDEX >= FAN_COUNT
+    #error "CHAMBER_FAN_INDEX (default: HOTENDS) must be less than the number of available fans. Increase NUM_M106_FANS, choose a lower CHAMBER_FAN_INDEX, or define more FANn_PIN."
+  #endif
+  #undef _CHAMBER_FAN_INDEX
+#endif
+
+/**
  * Limited number of servos
  */
 static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) is too large. The selected board only has " STRINGIFY(NUM_SERVO_PLUGS) " servos.");
@@ -2315,9 +2331,6 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
   #endif
 #endif
 
-/**
- * Case Light requirements
- */
 #if NEED_CASE_LIGHT_PIN
   #if !PIN_EXISTS(CASE_LIGHT)
     #error "CASE_LIGHT_ENABLE requires CASE_LIGHT_PIN, CASE_LIGHT_USE_NEOPIXEL, or CASE_LIGHT_USE_RGB_LED."
@@ -2905,6 +2918,10 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
 
 #if Z_HOME_TO_MAX && defined(Z_AFTER_HOMING) && DISABLED(ALLOW_Z_AFTER_HOMING)
   #error "Z_AFTER_HOMING shouldn't be used with Z max homing to keep 'G28 Z' safe for end-of-print usage. Define ALLOW_Z_AFTER_HOMING to allow this at your own risk."
+#endif
+
+#if Z_HOME_TO_MIN && defined(Z_AFTER_HOMING)
+  static_assert(Z_AFTER_HOMING >= Z_MIN_POS, "Z_AFTER_HOMING must not be less than Z_MIN_POS.");
 #endif
 
 // Dual/multiple endstops requirements
