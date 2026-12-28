@@ -168,7 +168,7 @@ public:
   /**
    * Correct power to configured range
    */
-  static cutter_power_t power_to_range(const cutter_power_t pwr, const uint8_t pwrUnit=_CUTTER_POWER(CUTTER_POWER_UNIT)) {
+  static cutter_power_t power_to_range(const float pwr, const uint8_t pwrUnit=_CUTTER_POWER(CUTTER_POWER_UNIT)) {
     static constexpr float
       min_pct = TERN(CUTTER_POWER_RELATIVE, 0, TERN(SPINDLE_FEATURE, roundf(100.0f * (SPEED_POWER_MIN) / (SPEED_POWER_MAX)), SPEED_POWER_MIN)),
       max_pct = TERN(SPINDLE_FEATURE, 100, SPEED_POWER_MAX);
@@ -324,9 +324,32 @@ public:
       TERN(SPINDLE_LASER_USE_PWM, power = planner.laser_inline.power = cpwr, planner.laser_inline.power = cpwr > 0 ? 255 : 0);
     }
 
+    #if HAS_LASER_STEP_SYNC
+      // Set the output from the Stepper ISR for a raster pixel or a pulse
+      static void isr_set_power(uint8_t ocr);
+    #endif
+
+    #if ENABLED(LASER_RASTER)
+      static uint8_t raster_rows[LASER_RASTER_ROWS][LASER_RASTER_MAX_PIXELS]; // Pixel power (OCR) for queued G7 lines
+      static uint8_t raster_next,                         // Row for the next G7 line
+                     raster_power,                        // Power (OCR) of a full-on pixel, set by 'M649 S'
+                     raster_chars,                        // Base64 characters in a G7 line, set by 'G7 L'
+                     raster_pixels;                       // Pixels in the last G7 line
+      static bool raster_forward;                         // Direction of the current row, set by 'G7 $'
+      static float raster_mm_per_pixel;                   // (mm) Pixel size, set by 'M649 R'
+    #endif
+
+    #if ENABLED(LASER_PULSED)
+      static bool pulsed;                                 // Fire pulses along moves ('B1') instead of continuous power
+      static float pulses_per_mm;                         // Set by 'P'
+      static uint32_t pulse_us;                           // (µs) Pulse duration, set by 'L'
+      static float pulse_phase;                           // Progress to the next pulse at the end of the last planned move. 1 = due now.
+    #endif
+
   #endif // LASER_FEATURE
 
-  static void kill() { disable(); }
+  // Inline modes leave the output where a block last set it, so turn it off here
+  static void kill() { apply_power(0); disable(); }
 };
 
 extern SpindleLaser cutter;
